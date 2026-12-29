@@ -104,6 +104,33 @@ The special keyword `preserve` allows to ensure that if the dotfiles already exi
 on the filesystem, its permission is not altered during `install` and the `chmod` config value won't
 be changed during `update`.
 
+When the dotfile source is a directory, the `chmod` value is applied to the destination directory
+itself and the [chmod_dirs](config-dotfiles.md) entry can be used to define the file permissions in
+octal notation to apply to its subdirectories.
+
+For example:
+```yaml
+dotfiles:
+  f_dir:
+    src: dir
+    dst: ~/dir
+    chmod: 744
+    chmod_dirs: 700
+```
+
+The `chmod_dirs` value defines the file permissions in octal notation to apply to the
+subdirectories of the dotfile source directory during installation. If undefined, no permission
+is applied to the subdirectories.
+
+The special keyword `preserve` is not supported for `chmod_dirs`.
+
+When the source is a directory, the `chmod` value is applied to the destination directory itself
+and the `chmod_dirs` value is applied recursively to all of its subdirectories. The destination
+directory itself is not subject to `chmod_dirs`.
+
+During `compare`, if the permissions of a subdirectory differ from the `chmod_dirs` value,
+a difference is reported.
+
 On `import`, the following rules are applied:
 
 * If the `-m`/`--preserve-mode` switch is provided or the config option
@@ -121,6 +148,9 @@ On `install`, the following rules are applied:
   for confirmation to apply permissions.
 * If `chmod` is `preserve` and the destination exists with a different permission set
   than system default, then it is not altered
+* If `chmod_dirs` is specified in the dotfile and the dotfile source is a directory,
+  it will be applied to the subdirectories of the installed directory (all the
+  descendant levels) during `install`.
 
 On `update`, the following rule is applied:
 

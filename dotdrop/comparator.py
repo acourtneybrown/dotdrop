@@ -29,11 +29,14 @@ class Comparator:
         self.log = Logger(debug=self.debug)
         self.ignore_missing_in_dotdrop = ignore_missing_in_dotdrop
 
-    def compare(self, local_path, deployed_path, ignore=None, mode=None):
+    def compare(self, local_path, deployed_path, ignore=None, mode=None,
+               chmod_dirs=None):
         """
         diff local_path (dotdrop dotfile) and
         deployed_path (destination file)
         If mode is None, rights will be read from local_path
+        @chmod_dirs: rights to apply to the subdirectories
+                     of the dotfile source directory
         """
         if not ignore:
             ignore = []
@@ -45,11 +48,11 @@ class Comparator:
 
         return self._compare(local_path, deployed_path,
                              ignore=ignore, mode=mode,
-                             recurse=True)
+                             recurse=True, chmod_dirs=chmod_dirs)
 
     def _compare(self, local_path, deployed_path,
                  ignore=None, mode=None,
-                 recurse=False):
+                 recurse=False, chmod_dirs=None):
         if not ignore:
             ignore = []
 
@@ -82,7 +85,8 @@ class Comparator:
         self.log.dbg(f'\"{local_path}\" is a directory')
         ret = ''
         if recurse:
-            ret = self._comp_dir(local_path, deployed_path, ignore)
+            ret = self._comp_dir(local_path, deployed_path, ignore,
+                                 chmod_dirs=chmod_dirs)
         if not ret:
             ret = self._comp_mode(local_path, deployed_path, mode=mode)
         return ret
@@ -116,7 +120,8 @@ class Comparator:
             return ''
         return self._diff(local_path, deployed_path, header=True)
 
-    def _comp_dir(self, local_path, deployed_path, ignore):
+    def _comp_dir(self, local_path, deployed_path, ignore,
+                  chmod_dirs=None):
         """compare a directory"""
         self.log.dbg(f'compare directory {local_path} with {deployed_path}')
         if not os.path.exists(deployed_path):
@@ -133,9 +138,11 @@ class Comparator:
         if not os.path.isdir(deployed_path):
             return f'\"{deployed_path}\" is a file\n'
 
-        return self._compare_dirs2(local_path, deployed_path, ignore)
+        return self._compare_dirs2(local_path, deployed_path, ignore,
+                                   chmod_dirs=chmod_dirs)
 
-    def _compare_dirs2(self, local_path, deployed_path, ignore):
+    def _compare_dirs2(self, local_path, deployed_path, ignore,
+                       chmod_dirs=None):
         """compare directories"""
         self.log.dbg(f'compare dirs {local_path} and {deployed_path}')
         ret = []
@@ -164,9 +171,14 @@ class Comparator:
         for i in common:
             source_file = os.path.join(local_path, i)
             deployed_file = os.path.join(deployed_path, i)
+            child_mode = None
+            if chmod_dirs and os.path.isdir(source_file):
+                # subdirectories are governed
+                # by the chmod_dirs value
+                child_mode = chmod_dirs
             subret = self._compare(source_file, deployed_file,
-                                   ignore=None, mode=None,
-                                   recurse=False)
+                                   ignore=None, mode=child_mode,
+                                   recurse=False, chmod_dirs=chmod_dirs)
             ret.extend(subret)
 
         return ''.join(ret)

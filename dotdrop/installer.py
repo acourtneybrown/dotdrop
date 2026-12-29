@@ -81,7 +81,7 @@ class Installer:
     def install(self, templater, src, dst, linktype,
                 actionexec=None, noempty=False,
                 ignore=None, is_template=True,
-                chmod=None, dir_as_block=None):
+                chmod=None, chmod_dirs=None, dir_as_block=None):
         """
         install src to dst
 
@@ -94,6 +94,8 @@ class Installer:
         @ignore: pattern to ignore when installing
         @is_template: this dotfile is a template
         @chmod: rights to apply if any
+        @chmod_dirs: rights to apply to the subdirectories
+                      of the dotfile source directory
         @dir_as_block: handle directories matching pattern as a single block
 
         return
@@ -129,6 +131,7 @@ class Installer:
                                                src, dst,
                                                is_template=is_template,
                                                chmod=chmod,
+                                               chmod_dirs=chmod_dirs,
                                                ignore=ignore)
             return self._log_install(ret, err)
 
@@ -157,6 +160,7 @@ class Installer:
                 noempty=noempty, ignore=ignore,
                 is_template=is_template,
                 chmod=chmod,
+                chmod_dirs=chmod_dirs,
                 dir_as_block=True,
                 dir_as_block_patterns=dir_as_block,
             )
@@ -174,6 +178,7 @@ class Installer:
                     ignore=ignore,
                     is_template=is_template,
                     chmod=chmod,
+                    chmod_dirs=chmod_dirs,
                     dir_as_block=False,
                     dir_as_block_patterns=dir_as_block,
                 )
@@ -209,7 +214,9 @@ class Installer:
                 ret, err = self._link_children(templater, src, dst,
                                                actionexec=actionexec,
                                                is_template=is_template,
-                                               ignore=ignore)
+                                               ignore=ignore,
+                                               chmod=chmod,
+                                               chmod_dirs=chmod_dirs)
 
         if self.log.debug and chmod:
             cur = get_file_perm(dst)
@@ -284,8 +291,8 @@ class Installer:
                     err = 'chmod failed'
 
     def install_to_temp(self, templater, tmpdir, src, dst,
-                        is_template=True, chmod=None, ignore=None,
-                        set_create=False):
+                        is_template=True, chmod=None, chmod_dirs=None,
+                        ignore=None, set_create=False):
         """
         install a dotfile to a tempdir
 
@@ -295,7 +302,9 @@ class Installer:
         @dst: dotfile destination path in the FS
         @is_template: this dotfile is a template
         @chmod: rights to apply if any
-        @ignore: patterns to ignore
+        @chmod_dirs: rights to apply to the subdirectories
+                      of the dotfile source directory
+        @ignore: pattern to ignore
         @set_create: force create to True
 
         return
@@ -327,7 +336,9 @@ class Installer:
         ret, err = self.install(templater, src, tmpdst,
                                 LinkTypes.NOLINK,
                                 is_template=is_template,
-                                chmod=chmod, ignore=ignore)
+                                chmod=chmod,
+                                chmod_dirs=chmod_dirs,
+                                ignore=ignore)
         if ret:
             self.log.dbg(f'tmp installed in {tmpdst}')
 
@@ -420,7 +431,8 @@ class Installer:
         return ret, err
 
     def _link_children(self, templater, src, dst,
-                       actionexec=None, is_template=True, ignore=None):
+                       actionexec=None, is_template=True, ignore=None,
+                       chmod=None, chmod_dirs=None):
         """
         install link:link_children
 
@@ -494,6 +506,13 @@ class Installer:
             else:
                 if err:
                     return ret, err
+
+            if chmod_dirs and os.path.isdir(subsrc):
+                # apply the chmod_dirs value
+                # to the subdirectory of the source
+                self._apply_chmod_after_install(subsrc, subdst, ret, err,
+                                                chmod=chmod_dirs,
+                                                linktype=LinkTypes.LINK_CHILDREN)
 
         return installed > 0, None
 
@@ -649,7 +668,8 @@ class Installer:
     def _copy_dir(self, templater, src, dst,
                   actionexec=None, noempty=False,
                   ignore=None, is_template=True,
-                  chmod=None, dir_as_block=False,
+                  chmod=None, chmod_dirs=None,
+                  dir_as_block=False,
                   dir_as_block_patterns=None):
         """
         install src to dst when is a directory
@@ -771,12 +791,21 @@ class Installer:
                     noempty=noempty,
                     ignore=ignore,
                     is_template=is_template,
+                    chmod=chmod,
+                    chmod_dirs=chmod_dirs,
                     dir_as_block=sub_block,
                     dir_as_block_patterns=dir_as_block_patterns)
                 dst_dotfiles.extend(subs)
                 if not res and err:
                     # error occured
                     return res, err, []
+
+                if chmod_dirs and res:
+                    # apply the chmod_dirs value
+                    # to the subdirectory
+                    self._apply_chmod_after_install(fpath, dpath, res, err,
+                                                    chmod=chmod_dirs,
+                                                    linktype=LinkTypes.NOLINK)
 
                 if res:
                     # something got installed

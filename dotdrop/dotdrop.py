@@ -157,6 +157,7 @@ def _dotfile_compare(opts, dotfile, tmp):
         ret, err, insttmp = inst.install_to_temp(templ, tmp, src, dotfile.dst,
                                                  is_template=True,
                                                  chmod=dotfile.chmod,
+                                                 chmod_dirs=dotfile.chmod_dirs,
                                                  set_create=True)
         if not ret:
             # failed to install to tmp
@@ -168,7 +169,8 @@ def _dotfile_compare(opts, dotfile, tmp):
 
     # compare
     # need to be executed before cleaning
-    diff = comp.compare(src, dotfile.dst, ignore=ignores, mode=dotfile.chmod)
+    diff = comp.compare(src, dotfile.dst, ignore=ignores,
+                       mode=dotfile.chmod, chmod_dirs=dotfile.chmod_dirs)
 
     # clean tmp transformed dotfile if any
     if tmpsrc:
@@ -246,6 +248,7 @@ def _dotfile_install(opts, dotfile, tmpdir=None):
             is_template=is_template,
             ignore=ignores,
             chmod=dotfile.chmod,
+            chmod_dirs=dotfile.chmod_dirs,
             dir_as_block=dotfile.dir_as_block,
         )
     else:
@@ -270,6 +273,7 @@ def _dotfile_install(opts, dotfile, tmpdir=None):
             ignore=ignores,
             is_template=is_template,
             chmod=dotfile.chmod,
+            chmod_dirs=dotfile.chmod_dirs,
             dir_as_block=dotfile.dir_as_block,
         )
         if tmp:
