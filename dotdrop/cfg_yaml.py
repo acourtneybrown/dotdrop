@@ -72,6 +72,7 @@ class CfgYaml:
     key_dotfile_noempty = 'ignoreempty'
     key_dotfile_template = 'template'
     key_dotfile_chmod = 'chmod'
+    key_dotfile_chmod_dirs = 'chmod_dirs'
 
     # chmod value
     chmod_ignore = 'preserve'
@@ -418,21 +419,52 @@ class CfgYaml:
             dotfile[self.key_dotfile_chmod] = str(format(chmod, 'o'))
         return True
 
-    def update_dotfile(self, key, chmod):
+    def _update_dotfile_chmod_dirs(self, key, dotfile, chmod_dirs):
+        old = None
+        if self.key_dotfile_chmod_dirs in dotfile:
+            old = dotfile[self.key_dotfile_chmod_dirs]
+        if not chmod_dirs:
+            # no chmod_dirs to apply
+            if old is not None:
+                del dotfile[self.key_dotfile_chmod_dirs]
+                return True
+            return False
+        if old == chmod_dirs:
+            # no change
+            return False
+        if self._debug:
+            self._dbg(f'update dotfile: {key}')
+            self._dbg(f'old chmod_dirs value: {old}')
+            self._dbg(f'new chmod_dirs value: {chmod_dirs}')
+        dotfile = self._yaml_dict[self.key_dotfiles][key]
+        dotfile[self.key_dotfile_chmod_dirs] = str(format(chmod_dirs, 'o'))
+        return True
+
+    def update_dotfile(self, key, chmod, chmod_dirs=None):
         """
         update an existing dotfile
         return true if updated
+        @chmod: file permission
+        @chmod_dirs: permissions to apply to the subdirectories
+                     of the dotfile source directory
         """
         if key not in self.dotfiles.keys():
             return False
         dotfile = self._yaml_dict[self.key_dotfiles][key]
+        ret = True
         if not self._update_dotfile_chmod(key, dotfile, chmod):
-            return False
-        self._dirty = True
-        return True
+            ret = False
+        if chmod_dirs is not None:
+            if not self._update_dotfile_chmod_dirs(
+                    key, dotfile, chmod_dirs):
+                ret = False
+        if ret:
+            self._dirty = True
+        return ret
 
     def add_dotfile(self, key, src, dst, link, chmod=None,
-                    trans_install_key=None, trans_update_key=None):
+                    chmod_dirs=None, trans_install_key=None,
+                    trans_update_key=None):
         """add a new dotfile"""
         if key in self.dotfiles.keys():
             return False
@@ -443,6 +475,8 @@ class CfgYaml:
             self._dbg(f'new dotfile link: {link}')
             if chmod:
                 self._dbg(f'new dotfile chmod: {chmod:o}')
+            if chmod_dirs:
+                self._dbg(f'new dotfile chmod_dirs: {chmod_dirs:o}')
             self._dbg(f'new dotfile trans_install: {trans_install_key}')
             self._dbg(f'new dotfile trans_update: {trans_update_key}')
 
@@ -460,6 +494,10 @@ class CfgYaml:
         # chmod
         if chmod:
             df_dict[self.key_dotfile_chmod] = str(format(chmod, 'o'))
+
+        # chmod_dirs
+        if chmod_dirs:
+            df_dict[self.key_dotfile_chmod_dirs] = str(format(chmod_dirs, 'o'))
 
         # trans_install/trans_update
         if trans_install_key:
@@ -804,14 +842,17 @@ class CfgYaml:
             new[pro] = entries
         return new
 
-    def _norm_dotfile_chmod(self, entry):
-        value = str(entry[self.key_dotfile_chmod])
-        if value == self.chmod_ignore:
+    def _norm_dotfile_chmod(self, entry, key=None, allow_preserve=True):
+        """normalize and check the chmod value of a dotfile entry"""
+        if key is None:
+            key = self.key_dotfile_chmod
+        value = str(entry[key])
+        if allow_preserve and value == self.chmod_ignore:
             # is preserve
             return
         if len(value) < 3:
             # bad format
-            err = f'bad format for chmod: {value}'
+            err = f'bad format for {key}: {value}'
             self._log.err(err)
             raise YamlException(f'config content error: {err}')
 
@@ -819,7 +860,7 @@ class CfgYaml:
         try:
             int(value)
         except Exception as exc:
-            err = f'bad format for chmod: {value}'
+            err = f'bad format for {key}: {value}'
             self._log.err(err)
             err = f'config content error: {err}'
             raise YamlException(err) from exc
@@ -828,13 +869,13 @@ class CfgYaml:
         for chmodv in list(value):
             chmodint = int(chmodv)
             if chmodint < 0 or chmodint > 7:
-                err = f'bad format for chmod: {value}'
+                err = f'bad format for {key}: {value}'
                 self._log.err(err)
                 raise YamlException(
                     f'config content error: {err}'
                 )
         # octal
-        entry[self.key_dotfile_chmod] = int(value, 8)
+        entry[key] = int(value, 8)
 
     def _norm_dotfiles(self, dotfiles):
         """normalize and check dotfiles entries"""
@@ -868,6 +909,12 @@ class CfgYaml:
             if self.key_dotfile_chmod in val:
                 # validate value of chmod if defined
                 self._norm_dotfile_chmod(val)
+
+            if self.key_dotfile_chmod_dirs in val:
+                # validate value of chmod_dirs if defined
+                self._norm_dotfile_chmod(
+                    val, key=self.key_dotfile_chmod_dirs,
+                    allow_preserve=False)
         return new
 
     def _add_variables(self, new, shell=False, template=True, prio=False):

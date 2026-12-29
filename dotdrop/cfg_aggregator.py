@@ -72,6 +72,7 @@ class CfgAggregator:
         return self.cfgyaml.del_dotfile_from_profile(dotfile.key, profile.key)
 
     def new_dotfile(self, src, dst, link, chmod=None,
+                    chmod_dirs=None,
                     trans_install=None, trans_update=None,
                     forcekey=None):
         """
@@ -81,6 +82,8 @@ class CfgAggregator:
         @dst: path in FS
         @link: LinkType
         @chmod: file permission
+        @chmod_dirs: permissions to apply to the subdirectories
+                     of the dotfile source directory
         @trans_install: read transformation
         @trans_update: write transformation
         @forcekey: dotfile key
@@ -90,6 +93,7 @@ class CfgAggregator:
         if not dotfile:
             # add the dotfile
             dotfile = self._create_new_dotfile(src, dst, link, chmod=chmod,
+                                               chmod_dirs=chmod_dirs,
                                                trans_install=trans_install,
                                                trans_update=trans_update,
                                                forcekey=forcekey)
@@ -111,9 +115,9 @@ class CfgAggregator:
             self._save_and_reload()
         return ret
 
-    def update_dotfile(self, key, chmod):
+    def update_dotfile(self, key, chmod, chmod_dirs=None):
         """update an existing dotfile"""
-        ret = self.cfgyaml.update_dotfile(key, chmod)
+        ret = self.cfgyaml.update_dotfile(key, chmod, chmod_dirs=chmod_dirs)
         if ret:
             self._save_and_reload()
         return ret
@@ -244,6 +248,7 @@ class CfgAggregator:
     ########################################################
 
     def _create_new_dotfile(self, src, dst, link, chmod=None,
+                            chmod_dirs=None,
                             trans_install=None, trans_update=None,
                             forcekey=None):
         """
@@ -262,12 +267,15 @@ class CfgAggregator:
             trans_update_key = trans_update.key
         if not self.cfgyaml.add_dotfile(key, src, dst, link,
                                         chmod=chmod,
+                                        chmod_dirs=chmod_dirs,
                                         trans_install_key=trans_install_key,
                                         trans_update_key=trans_update_key):
             return None
         return Dotfile(key, dst, src,
                        trans_install=trans_install,
-                       trans_update=trans_update)
+                       trans_update=trans_update,
+                       chmod=chmod,
+                       chmod_dirs=chmod_dirs)
 
     ########################################################
     # parsing

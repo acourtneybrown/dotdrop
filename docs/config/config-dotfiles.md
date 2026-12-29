@@ -9,6 +9,7 @@ Entry    | Description
 `link` | Defines how this dotfile is installed. Possible values: *nolink*, *absolute*, *relative*, *link_children* (See [Symlinking dotfiles](config-file.md#symlinking-dotfiles)) (defaults to value of `link_dotfile_default`)
 `actions` | List of action keys that need to be defined in the **actions** entry below (See [actions](config-actions.md))
 `chmod` | Defines the file permissions in octal notation to apply during installation or the special keyword `preserve` (See [permissions](config-file.md#permissions))
+`chmod_dirs` | Defines the file permissions in octal notation to apply during installation to the subdirectories of the dotfile source directory (See [permissions](config-file.md#permissions))
 `cmpignore` | List of patterns to ignore when comparing (enclose in quotes when using wildcards; see [ignore patterns](config-file.md#ignore-patterns))
 `dir_as_block` | List of glob patterns to match directories that should be handled as a single block during install operations (see [Handle directories as blocks](#handle-directories-as-blocks) and [ignore patterns](config-file.md#ignore-patterns))
 `ignore_missing_in_dotdrop` | Ignore missing files in dotdrop when comparing and importing (see [Ignore missing](config-file.md#ignore-missing))
@@ -40,6 +41,7 @@ Entry    | Description
     - <action-key>
   template: (true|false)
   chmod: '<file-permissions>'
+  chmod_dirs: '<subdirectories-permissions>'
   trans_install: <transformation-key>
   trans_update: <transformation-key>
 ```

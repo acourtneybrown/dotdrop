@@ -24,7 +24,8 @@ class Dotfile(DictParser):
                  link=LinkTypes.NOLINK, noempty=False,
                  cmpignore=None, upignore=None,
                  instignore=None, template=True, chmod=None,
-                 ignore_missing_in_dotdrop=False, dir_as_block=None):
+                 chmod_dirs=None, ignore_missing_in_dotdrop=False,
+                 dir_as_block=None):
         """
         constructor
         @key: dotfile key
@@ -40,6 +41,8 @@ class Dotfile(DictParser):
         @instignore: patterns to ignore when installing
         @template: template this dotfile
         @chmod: file permission
+        @chmod_dirs: permissions to apply to the subdirectories
+                       of the dotfile source directory
         @dir_as_block: handle directory matching patterns as a single block
         """
         self.actions = actions or []
@@ -55,6 +58,7 @@ class Dotfile(DictParser):
         self.instignore = instignore or []
         self.template = template
         self.chmod = chmod
+        self.chmod_dirs = chmod_dirs
         self.ignore_missing_in_dotdrop = ignore_missing_in_dotdrop
         self.dir_as_block = dir_as_block or []
 
@@ -126,6 +130,11 @@ class Dotfile(DictParser):
                 msg += f', chmod:{self.chmod:o}'
             else:
                 msg += f', chmod:\"{self.chmod}\"'
+        if self.chmod_dirs:
+            if isinstance(self.chmod_dirs, int) or len(self.chmod_dirs) == 3:
+                msg += f', chmod_dirs:{self.chmod_dirs:o}'
+            else:
+                msg += f', chmod_dirs:\"{self.chmod_dirs}\"'
         if self.dir_as_block:
             msg += f', dir_as_block:{self.dir_as_block}'
         return msg
@@ -143,6 +152,11 @@ class Dotfile(DictParser):
                 out += f'\n{indent}chmod: \"{self.chmod:o}\"'
             else:
                 out += f'\n{indent}chmod: \"{self.chmod}\"'
+        if self.chmod_dirs:
+            if isinstance(self.chmod_dirs, int) or len(self.chmod_dirs) == 3:
+                out += f'\n{indent}chmod_dirs: \"{self.chmod_dirs:o}\"'
+            else:
+                out += f'\n{indent}chmod_dirs: \"{self.chmod_dirs}\"'
         if self.dir_as_block:
             out += (f'\n{indent}dir_as_block: '
                     f'"{self.dir_as_block}"')
